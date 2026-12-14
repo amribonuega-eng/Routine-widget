@@ -1,0 +1,1878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cadence — Daily Routine Widget</title>
+  <!-- Load multiple font families for clean modern typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Lora:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Load Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              light: '#f8fafc',
+              card: '#ffffff',
+              dark: '#090d16',
+              darkCard: '#111827',
+            },
+            accent: {
+              indigo: '#4f46e5',
+              emerald: '#10b981',
+              amber: '#f59e0b',
+              rose: '#f43f5e',
+            }
+          },
+          boxShadow: {
+            soft: '0 10px 30px -10px rgba(15, 23, 42, 0.08)',
+            glow: '0 0 24px -4px rgba(79, 70, 229, 0.35)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Dynamic font family support + compact UI polish */
+    body {
+      font-family: var(--routine-font, 'Inter', system-ui, -apple-system, sans-serif);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    @keyframes checkPop {
+      0% { transform: scale(0.85); }
+      50% { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes taskSlideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .animate-check {
+      animation: checkPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .animate-task-in {
+      animation: taskSlideIn 0.22s ease-out;
+    }
+
+    /* Subtle custom scrollbar for icon grid */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 selection:bg-indigo-500/20 selection:text-indigo-600 dark:selection:text-indigo-300">
+  <!-- Compact All-in-One Workspace -->
+  <div id="app" class="min-h-screen w-full py-3.5 px-3 sm:px-5 lg:px-6">
+    <div class="w-full max-w-7xl mx-auto space-y-3.5">
+
+      <!-- Compact Top Header with Font Selector & Actions -->
+      <header class="flex flex-wrap items-center justify-between gap-2.5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl px-4 py-3 shadow-soft">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-glow shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" opacity="0.35"></circle>
+              <path d="M12 7v5l3.5 2"></path>
+              <path d="M19 4l1.5 1.5"></path>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate">
+                Cadence Routine
+              </h1>
+              <span id="streakBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
+                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2c1.4 3.1 4.2 4.8 6 7.6 1.5 2.3 1.4 5.5-.4 7.7-1.5 1.9-3.9 2.7-5.6 2.7s-4.1-.8-5.6-2.7c-1.8-2.2-1.9-5.4-.4-7.7 1.8-2.8 4.6-4.5 6-7.6z"/>
+                </svg>
+                <span id="streakCount">0d streak</span>
+              </span>
+            </div>
+            <p id="dateSubtitle" class="text-xs text-slate-500 dark:text-slate-400 truncate">
+              Loading today's schedule...
+            </p>
+          </div>
+        </div>
+
+        <!-- Font Selector + Quick Actions + Theme Toggle -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300">
+            <span class="hidden sm:inline font-medium text-slate-400 dark:text-slate-500">Font:</span>
+            <select
+              id="fontFamilySelect"
+              aria-label="Font family"
+              class="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer"
+            >
+              <option value="inter">Inter</option>
+              <option value="jakarta">Plus Jakarta</option>
+              <option value="grotesk">Space Grotesk</option>
+              <option value="lora">Lora Serif</option>
+              <option value="mono">JetBrains Mono</option>
+            </select>
+          </label>
+
+          <button
+            id="resetCompletedBtn"
+            type="button"
+            title="Uncheck all completed tasks for a fresh run"
+            class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 transition-colors flex items-center gap-1 cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+            <span>Reset</span>
+          </button>
+
+          <button
+            id="restoreDefaultsBtn"
+            type="button"
+            title="Restore sample daily routine tasks"
+            class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 transition-colors cursor-pointer"
+          >
+            Defaults
+          </button>
+
+          <button
+            id="themeToggleBtn"
+            type="button"
+            aria-label="Toggle color theme"
+            class="p-2 rounded-xl text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 transition-colors cursor-pointer"
+          >
+            <svg id="sunIcon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2"></path>
+              <path d="M12 20v2"></path>
+              <path d="m4.93 4.93 1.41 1.41"></path>
+              <path d="m17.66 17.66 1.41 1.41"></path>
+              <path d="M2 12h2"></path>
+              <path d="M20 12h2"></path>
+              <path d="m6.34 17.66-1.41 1.41"></path>
+              <path d="m19.07 4.93-1.41 1.41"></path>
+            </svg>
+            <svg id="moonIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Three Main Navigation Tabs -->
+      <nav aria-label="Primary sections" class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-1.5 shadow-soft">
+        <div id="mainTabBar" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5" role="tablist">
+          <button
+            id="tabBtnHabits"
+            data-main-tab="habits"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            class="main-tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer bg-indigo-600 text-white shadow-sm"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 11l3 3L22 4"></path>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+            </svg>
+            <span>Habits</span>
+          </button>
+
+          <button
+            id="tabBtnFocus"
+            data-main-tab="focus"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            class="main-tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <span>Focus</span>
+          </button>
+
+          <button
+            id="tabBtnAdd"
+            data-main-tab="add"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            class="main-tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 5v14"></path>
+              <path d="M5 12h14"></path>
+            </svg>
+            <span>Add Habit</span>
+          </button>
+
+          <button
+            id="tabBtnStats"
+            data-main-tab="stats"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            class="main-tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 3v18h18"></path>
+              <path d="m19 9-5 5-4-4-3 3"></path>
+            </svg>
+            <span>Stats & Charts</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- FOCUS ONLY HABITS VIEW -->
+      <section id="tabPanelFocus" role="tabpanel" aria-labelledby="tabBtnFocus" class="hidden">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-soft">
+          <div id="focusTaskList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+          <div id="focusEmptyState" class="hidden border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-8 text-center">
+            <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">No habits to focus on</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 1: HABITS VIEW -->
+      <section id="tabPanelHabits" role="tabpanel" aria-labelledby="tabBtnHabits" class="space-y-3.5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+          <!-- Progress & Period Filter Summary -->
+          <div class="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-soft space-y-3.5">
+            <div class="flex items-center gap-3.5">
+              <div class="relative w-14 h-14 shrink-0 flex items-center justify-center">
+                <svg class="w-14 h-14 -rotate-90" viewBox="0 0 64 64">
+                  <circle cx="32" cy="32" r="27" fill="none" stroke="currentColor" stroke-width="6" class="text-slate-100 dark:text-slate-800"></circle>
+                  <circle
+                    id="progressRing"
+                    cx="32"
+                    cy="32"
+                    r="27"
+                    fill="none"
+                    stroke="url(#progressGradient)"
+                    stroke-width="6"
+                    stroke-linecap="round"
+                    stroke-dasharray="169.65"
+                    stroke-dashoffset="169.65"
+                    class="transition-all duration-500 ease-out"
+                  ></circle>
+                  <defs>
+                    <linearGradient id="progressGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#4f46e5" />
+                      <stop offset="100%" stop-color="#10b981" />
+                    </linearGradient>
+                  </defs>
+                </svg>
+                <span id="progressPercent" class="absolute text-xs font-bold text-slate-800 dark:text-white">0%</span>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span id="progressMessage" class="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
+                    Ready to build momentum
+                  </span>
+                  <span id="progressFraction" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 shrink-0">0 / 0</span>
+                </div>
+                <p id="timeEstimateSummary" class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  0 min remaining
+                </p>
+              </div>
+            </div>
+
+            <div id="periodFilterGroup" class="grid grid-cols-4 gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl">
+              <button data-period="all" type="button" class="period-tab py-1.5 px-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm">
+                All Day
+              </button>
+              <button data-period="morning" type="button" class="period-tab py-1.5 px-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+                Morning
+              </button>
+              <button data-period="afternoon" type="button" class="period-tab py-1.5 px-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+                Afternoon
+              </button>
+              <button data-period="evening" type="button" class="period-tab py-1.5 px-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+                Evening
+              </button>
+            </div>
+          </div>
+
+          <!-- Routine Checklist -->
+          <div class="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-soft space-y-2.5">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800/80">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Today's Habits Checklist
+              </h2>
+              <span id="visibleCountLabel" class="text-xs text-slate-500 dark:text-slate-400">Showing all tasks</span>
+            </div>
+
+            <div id="taskList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+
+            <div id="emptyState" class="hidden border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-8 text-center space-y-2">
+              <div class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-500 mx-auto flex items-center justify-center">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"></path>
+                  <path d="m9 12 2 2 4-4"></path>
+                </svg>
+              </div>
+              <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">No habits in this view</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                Switch time blocks or open the Add Habit tab to create one.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ADD HABIT VIEW -->
+      <section id="tabPanelAdd" role="tabpanel" aria-labelledby="tabBtnAdd" class="hidden">
+        <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-soft space-y-5">
+          <div class="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Create a New Habit</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Pick an icon, color badge, time of day, and estimated minutes.
+              </p>
+            </div>
+            <span id="selectedIconNameLabel" class="text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
+              Icon: Hydrate
+            </span>
+          </div>
+
+          <form id="taskForm" class="space-y-4">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <button
+                id="openIconPickerBtn"
+                type="button"
+                title="Browse all 60 icons"
+                class="flex items-center justify-center sm:justify-start gap-2 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700/90 transition-colors shrink-0 cursor-pointer"
+              >
+                <span id="selectedIconPreview" class="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center"></span>
+                <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Choose Icon</span>
+              </button>
+
+              <input
+                id="taskTitleInput"
+                type="text"
+                required
+                maxlength="80"
+                placeholder="Habit name (e.g., 10 min mindful breathing)..."
+                class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all"
+              />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="taskPeriodInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  Time of Day
+                </label>
+                <select
+                  id="taskPeriodInput"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40 cursor-pointer"
+                >
+                  <option value="morning">Morning</option>
+                  <option value="afternoon">Afternoon</option>
+                  <option value="evening">Evening</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="taskDurationInput" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  Duration (minutes)
+                </label>
+                <input
+                  id="taskDurationInput"
+                  type="number"
+                  min="1"
+                  max="360"
+                  value="15"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                />
+              </div>
+            </div>
+
+            <!-- 12 Badge Color Swatches -->
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
+              <span class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Badge Color</span>
+              <div id="colorSwatchGroup" class="flex flex-wrap items-center gap-2.5"></div>
+            </div>
+
+            <div class="pt-2 flex items-center justify-end gap-2.5">
+              <button
+                id="cancelAddHabitBtn"
+                type="button"
+                class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+              >
+                Back to Habits
+              </button>
+              <button
+                type="submit"
+                class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 5v14"></path>
+                  <path d="M5 12h14"></path>
+                </svg>
+                <span>Save Habit</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: STATS & CHARTS VIEW -->
+      <section id="tabPanelStats" role="tabpanel" aria-labelledby="tabBtnStats" class="hidden space-y-3.5">
+        <!-- KPI Summary Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-soft">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Completion Rate</span>
+            <p id="statCompletionRate" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">0%</p>
+            <p id="statCompletionSub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">0 of 0 habits done</p>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-soft">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Planned Minutes</span>
+            <p id="statTotalMinutes" class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">0m</p>
+            <p id="statCompletedMinutes" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">0m completed today</p>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-soft">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Current Streak</span>
+            <p id="statStreakValue" class="text-2xl font-bold text-amber-500 mt-1">1d</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Consistent daily rhythm</p>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-soft">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total Habits</span>
+            <p id="statTotalHabits" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">0</p>
+            <p id="statRemainingHabits" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">0 remaining today</p>
+          </div>
+        </div>
+
+        <!-- Visual Charts Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          <!-- Time of Day Bar Chart -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-soft space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Completion by Time of Day</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Progress across morning, afternoon, and evening</p>
+              </div>
+            </div>
+            <div id="periodChartBars" class="space-y-3.5"></div>
+          </div>
+
+          <!-- Icon Category Breakdown Chart -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-soft space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Habits by Category</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Distribution across Wellness, Mind, Productivity & Lifestyle</p>
+              </div>
+            </div>
+            <div id="categoryChartBars" class="space-y-3.5"></div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- Compact Footer Status -->
+    <footer class="w-full max-w-7xl mx-auto pt-3 pb-1 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500">
+      <span>Saved locally in your browser</span>
+      <span id="statusToast" class="text-indigo-600 dark:text-indigo-400 font-medium opacity-0 transition-opacity duration-300"></span>
+    </footer>
+  </div>
+
+  <!-- Stylish Icon Library Modal -->
+  <div
+    id="iconPickerModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="iconPickerTitle"
+  >
+    <div class="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
+        <div>
+          <h2 id="iconPickerTitle" class="text-base font-bold text-slate-900 dark:text-white">
+            Icon Library
+          </h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Select an icon for your routine task (<span id="totalIconCount">48</span> curated vector icons)
+          </p>
+        </div>
+        <button
+          id="closeIconPickerBtn"
+          type="button"
+          aria-label="Close icon library"
+          class="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Search & Category Filter inside Modal -->
+      <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800/80 space-y-3 bg-slate-50/60 dark:bg-slate-900/60">
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <input
+            id="iconSearchInput"
+            type="text"
+            placeholder="Search icons by name or category (e.g., coffee, run, book, code, sleep)..."
+            class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500"
+          />
+        </div>
+
+        <!-- Category Chips -->
+        <div id="iconCategoryBar" class="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Icons Grid -->
+      <div id="iconGrid" class="p-5 overflow-y-auto grid grid-cols-3 sm:grid-cols-6 gap-2.5 flex-1">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Cadence Routine Widget
+     * Self-contained application featuring:
+     * 1. A curated library of 48 crisp vector SVG icons across categories (Wellness, Productivity, Lifestyle, Mind & Growth).
+     * 2. Interactive routine checklist with completion animations, time-of-day filtering, duration totals, and streak tracking.
+     * 3. Full persistence via localStorage with safe error handling and light/dark mode support.
+     */
+
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. STYLISH VECTOR ICON LIBRARY (48 Curated SVG Icons)
+      // =========================================================================
+      const ICON_LIBRARY = [
+        // Wellness & Health (12)
+        {
+          id: 'droplet',
+          name: 'Hydrate',
+          category: 'Wellness',
+          svg: '<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>'
+        },
+        {
+          id: 'sun',
+          name: 'Morning Sun',
+          category: 'Wellness',
+          svg: '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>'
+        },
+        {
+          id: 'moon',
+          name: 'Sleep Wind-Down',
+          category: 'Wellness',
+          svg: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>'
+        },
+        {
+          id: 'activity',
+          name: 'Cardio & Run',
+          category: 'Wellness',
+          svg: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>'
+        },
+        {
+          id: 'dumbbell',
+          name: 'Strength',
+          category: 'Wellness',
+          svg: '<path d="M14.4 14.4 9.6 9.6"></path><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"></path><path d="m21.5 21.5-1.4-1.4"></path><path d="M3.9 3.9 2.5 2.5"></path><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"></path>'
+        },
+        {
+          id: 'heart',
+          name: 'Self Care',
+          category: 'Wellness',
+          svg: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path>'
+        },
+        {
+          id: 'sparkles',
+          name: 'Skincare & Glow',
+          category: 'Wellness',
+          svg: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"></path><path d="M5 3v4"></path><path d="M19 17v4"></path><path d="M3 5h4"></path><path d="M17 19h4"></path>'
+        },
+        {
+          id: 'apple',
+          name: 'Nutrition',
+          category: 'Wellness',
+          svg: '<path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"></path><path d="M10 2c1 .5 2 2 2 5"></path>'
+        },
+        {
+          id: 'footprints',
+          name: 'Outdoor Walk',
+          category: 'Wellness',
+          svg: '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"></path><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"></path><path d="M16 17h4"></path><path d="M4 13h4"></path>'
+        },
+        {
+          id: 'wind',
+          name: 'Breathwork',
+          category: 'Wellness',
+          svg: '<path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"></path><path d="M9.6 4.6A2 2 0 1 1 11 8H2"></path><path d="M12.6 19.4A2 2 0 1 0 14 16H2"></path>'
+        },
+        {
+          id: 'eyeOff',
+          name: 'Screen Detox',
+          category: 'Wellness',
+          svg: '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path><line x1="2" x2="22" y1="2" y2="22"></line>'
+        },
+        {
+          id: 'thermometer',
+          name: 'Cold Shower',
+          category: 'Wellness',
+          svg: '<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"></path>'
+        },
+
+        // Mind & Growth (12)
+        {
+          id: 'bookOpen',
+          name: 'Reading',
+          category: 'Mind',
+          svg: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>'
+        },
+        {
+          id: 'brain',
+          name: 'Meditation',
+          category: 'Mind',
+          svg: '<path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"></path><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"></path><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"></path>'
+        },
+        {
+          id: 'feather',
+          name: 'Journaling',
+          category: 'Mind',
+          svg: '<path d="M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.93A2 2 0 0 0 5 11.34V19h7.67Z"></path><path d="M16 8 2 22"></path><path d="M17.5 15H9"></path>'
+        },
+        {
+          id: 'graduationCap',
+          name: 'Study & Course',
+          category: 'Mind',
+          svg: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"></path><path d="M22 10v6"></path><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"></path>'
+        },
+        {
+          id: 'lightbulb',
+          name: 'Ideation',
+          category: 'Mind',
+          svg: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path>'
+        },
+        {
+          id: 'languages',
+          name: 'Language Practice',
+          category: 'Mind',
+          svg: '<path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path>'
+        },
+        {
+          id: 'headphones',
+          name: 'Podcast & Audio',
+          category: 'Mind',
+          svg: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"></path>'
+        },
+        {
+          id: 'music',
+          name: 'Music Practice',
+          category: 'Mind',
+          svg: '<path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle>'
+        },
+        {
+          id: 'compass',
+          name: 'Daily Intention',
+          category: 'Mind',
+          svg: '<circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>'
+        },
+        {
+          id: 'puzzle',
+          name: 'Logic & Puzzles',
+          category: 'Mind',
+          svg: '<path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.39 2.39 0 0 1-1.707-.707l-1.567-1.568a.98.98 0 0 1-.878-.289c-.322-.049-.648.059-.878.289l-1.568 1.568c-.47.47-1.087.706-1.704.706s-1.233-.235-1.704-.706l-1.611-1.611a.98.98 0 0 1-.276-.837c.07-.47.48-.802.925-.968a2.501 2.501 0 1 0-3.214-3.214c-.446-.166-.855-.497-.925-.968a.979.979 0 0 1 .276-.837l1.61-1.61a2.404 2.404 0 0 1 1.705-.707c.617 0 1.234.236 1.705.707l1.568 1.568c.23.23.556.338.878.289.322.049.648-.059.878-.289l1.568-1.568a2.404 2.404 0 0 1 1.704-.706c.617 0 1.233.235 1.704.706l1.611 1.611a.98.98 0 0 1 .276.837c-.07.47-.48.802-.925.968a2.501 2.501 0 1 0 3.214 3.214c.446-.166.855-.497.925-.968a.979.979 0 0 1 .276-.837l1.61-1.61c.47-.47.706-1.087.706-1.704s-.235-1.233-.706-1.704l-1.568-1.568a.98.98 0 0 1-.289-.878Z"></path>'
+        },
+        {
+          id: 'bookMarked',
+          name: 'Notes Review',
+          category: 'Mind',
+          svg: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"></path><polyline points="10 2 10 10 13 7 16 10 16 2"></polyline>'
+        },
+        {
+          id: 'award',
+          name: 'Milestone',
+          category: 'Mind',
+          svg: '<circle cx="12" cy="8" r="6"></circle><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"></path>'
+        },
+
+        // Productivity & Work (12)
+        {
+          id: 'checkCircle',
+          name: 'Top Priority',
+          category: 'Productivity',
+          svg: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path>'
+        },
+        {
+          id: 'code',
+          name: 'Deep Coding',
+          category: 'Productivity',
+          svg: '<polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline>'
+        },
+        {
+          id: 'target',
+          name: 'Focus Sprint',
+          category: 'Productivity',
+          svg: '<circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle>'
+        },
+        {
+          id: 'mail',
+          name: 'Inbox Zero',
+          category: 'Productivity',
+          svg: '<rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>'
+        },
+        {
+          id: 'calendar',
+          name: 'Day Planning',
+          category: 'Productivity',
+          svg: '<path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path>'
+        },
+        {
+          id: 'timer',
+          name: 'Pomodoro',
+          category: 'Productivity',
+          svg: '<line x1="10" x2="14" y1="2" y2="2"></line><line x1="12" x2="15" y1="14" y2="11"></line><circle cx="12" cy="14" r="8"></circle>'
+        },
+        {
+          id: 'briefcase',
+          name: 'Client & Work',
+          category: 'Productivity',
+          svg: '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path><rect width="20" height="14" x="2" y="6" rx="2"></rect>'
+        },
+        {
+          id: 'trendingUp',
+          name: 'Review Metrics',
+          category: 'Productivity',
+          svg: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline>'
+        },
+        {
+          id: 'folderCheck',
+          name: 'Organize Files',
+          category: 'Productivity',
+          svg: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path><path d="m9 13 2 2 4-4"></path>'
+        },
+        {
+          id: 'penTool',
+          name: 'Design & Sketch',
+          category: 'Productivity',
+          svg: '<path d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z"></path><path d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18"></path><path d="m2.3 2.3 7.286 7.286"></path><circle cx="11" cy="11" r="2"></circle>'
+        },
+        {
+          id: 'layers',
+          name: 'Backlog Triage',
+          category: 'Productivity',
+          svg: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path><path d="m2 12 8.58 3.91a2 2 0 0 0 1.66 0L22 12"></path><path d="m2 17 8.58 3.91a2 2 0 0 0 1.66 0L22 17"></path>'
+        },
+        {
+          id: 'wallet',
+          name: 'Budget Check',
+          category: 'Productivity',
+          svg: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path>'
+        },
+
+        // Lifestyle & Home (12)
+        {
+          id: 'coffee',
+          name: 'Morning Brew',
+          category: 'Lifestyle',
+          svg: '<path d="M10 2v2"></path><path d="M14 2v2"></path><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"></path><path d="M6 2v2"></path>'
+        },
+        {
+          id: 'home',
+          name: 'Tidy Space',
+          category: 'Lifestyle',
+          svg: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>'
+        },
+        {
+          id: 'utensils',
+          name: 'Cook Meal',
+          category: 'Lifestyle',
+          svg: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"></path>'
+        },
+        {
+          id: 'sprout',
+          name: 'Water Plants',
+          category: 'Lifestyle',
+          svg: '<path d="M7 20h10"></path><path d="M10 20c5.5-2.5.8-6.4 3-10"></path><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8Z"></path><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2Z"></path>'
+        },
+        {
+          id: 'sunrise',
+          name: 'Early Rise',
+          category: 'Lifestyle',
+          svg: '<path d="M12 2v8"></path><path d="m4.93 10.93 1.41 1.41"></path><path d="M2 18h2"></path><path d="M20 18h2"></path><path d="m19.07 10.93-1.41 1.41"></path><path d="M22 22H2"></path><path d="m8 6 4-4 4 4"></path><path d="M16 18a4 4 0 0 0-8 0"></path>'
+        },
+        {
+          id: 'sunset',
+          name: 'Evening Unwind',
+          category: 'Lifestyle',
+          svg: '<path d="M12 10V2"></path><path d="m4.93 10.93 1.41 1.41"></path><path d="M2 18h2"></path><path d="M20 18h2"></path><path d="m19.07 10.93-1.41 1.41"></path><path d="M22 22H2"></path><path d="m16 6-4 4-4-4"></path><path d="M16 18a4 4 0 0 0-8 0"></path>'
+        },
+        {
+          id: 'shoppingBag',
+          name: 'Groceries',
+          category: 'Lifestyle',
+          svg: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path>'
+        },
+        {
+          id: 'bike',
+          name: 'Cycle Commute',
+          category: 'Lifestyle',
+          svg: '<circle cx="18.5" cy="17.5" r="3.5"></circle><circle cx="5.5" cy="17.5" r="3.5"></circle><circle cx="15" cy="5" r="1"></circle><path d="M12 17.5V14l-3-3 4-3 2 3h2"></path>'
+        },
+        {
+          id: 'camera',
+          name: 'Daily Snapshot',
+          category: 'Lifestyle',
+          svg: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle>'
+        },
+        {
+          id: 'flame',
+          name: 'Habit Streak',
+          category: 'Lifestyle',
+          svg: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path>'
+        },
+        {
+          id: 'smile',
+          name: 'Gratitude',
+          category: 'Lifestyle',
+          svg: '<circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" x2="9.01" y1="9" y2="9"></line><line x1="15" x2="15.01" y1="9" y2="9"></line>'
+        },
+        {
+          id: 'bell',
+          name: 'Prep Tomorrow',
+          category: 'Lifestyle',
+          svg: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>'
+        },
+
+        // Extra Icons to reach 60 curated vector icons (12 more)
+        {
+          id: 'zap',
+          name: 'Quick Boost',
+          category: 'Productivity',
+          svg: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>'
+        },
+        {
+          id: 'shieldCheck',
+          name: 'Boundary Check',
+          category: 'Mind',
+          svg: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path>'
+        },
+        {
+          id: 'star',
+          name: 'Highlight Win',
+          category: 'Lifestyle',
+          svg: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>'
+        },
+        {
+          id: 'clock',
+          name: 'Timebox',
+          category: 'Productivity',
+          svg: '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>'
+        },
+        {
+          id: 'glasses',
+          name: 'Deep Study',
+          category: 'Mind',
+          svg: '<circle cx="6" cy="15" r="4"></circle><circle cx="18" cy="15" r="4"></circle><path d="M14 15a2 2 0 0 0-4 0"></path><path d="M2.5 13 5 7c.7-1.3 1.4-2 3-2"></path><path d="M21.5 13 19 7c-.7-1.3-1.5-2-3-2"></path>'
+        },
+        {
+          id: 'flower',
+          name: 'Mindful Pause',
+          category: 'Wellness',
+          svg: '<circle cx="12" cy="12" r="3"></circle><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5Z"></path><path d="M12 7.5V9"></path><path d="M7.5 12H9"></path><path d="M16.5 12H15"></path><path d="M12 16.5V15"></path>'
+        },
+        {
+          id: 'pill',
+          name: 'Vitamins',
+          category: 'Wellness',
+          svg: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"></path><path d="m8.5 8.5 7 7"></path>'
+        },
+        {
+          id: 'bed',
+          name: 'Lights Out',
+          category: 'Wellness',
+          svg: '<path d="M2 4v16"></path><path d="M2 8h18a2 2 0 0 1 2 2v10"></path><path d="M2 17h20"></path><path d="M6 8v9"></path>'
+        },
+        {
+          id: 'laptop',
+          name: 'Code & Build',
+          category: 'Productivity',
+          svg: '<path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"></path>'
+        },
+        {
+          id: 'book',
+          name: 'Reference',
+          category: 'Mind',
+          svg: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path>'
+        },
+        {
+          id: 'gift',
+          name: 'Kindness Act',
+          category: 'Lifestyle',
+          svg: '<rect x="3" y="8" width="18" height="4" rx="1"></rect><path d="M12 8v13"></path><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"></path><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"></path>'
+        },
+        {
+          id: 'key',
+          name: 'Lock & Unwind',
+          category: 'Lifestyle',
+          svg: '<circle cx="7.5" cy="15.5" r="5.5"></circle><path d="m21 2-9.6 9.6"></path><path d="m15.5 7.5 3 3L22 7l-3-3"></path>'
+        }
+      ];
+
+      // =========================================================================
+      // 2. COLOR PALETTE FOR TASK ICON BADGES (12 Colors)
+      // =========================================================================
+      const BADGE_COLORS = [
+        {
+          id: 'indigo',
+          label: 'Indigo',
+          hex: '#4f46e5',
+          classes: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 ring-indigo-500/30'
+        },
+        {
+          id: 'emerald',
+          label: 'Emerald',
+          hex: '#10b981',
+          classes: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 ring-emerald-500/30'
+        },
+        {
+          id: 'amber',
+          label: 'Amber',
+          hex: '#f59e0b',
+          classes: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-amber-500/30'
+        },
+        {
+          id: 'rose',
+          label: 'Rose',
+          hex: '#f43f5e',
+          classes: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 ring-rose-500/30'
+        },
+        {
+          id: 'sky',
+          label: 'Sky',
+          hex: '#0ea5e9',
+          classes: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 ring-sky-500/30'
+        },
+        {
+          id: 'violet',
+          label: 'Violet',
+          hex: '#8b5cf6',
+          classes: 'bg-violet-500/15 text-violet-600 dark:text-violet-400 ring-violet-500/30'
+        },
+        {
+          id: 'teal',
+          label: 'Teal',
+          hex: '#14b8a6',
+          classes: 'bg-teal-500/15 text-teal-600 dark:text-teal-400 ring-teal-500/30'
+        },
+        {
+          id: 'orange',
+          label: 'Orange',
+          hex: '#f97316',
+          classes: 'bg-orange-500/15 text-orange-600 dark:text-orange-400 ring-orange-500/30'
+        },
+        {
+          id: 'pink',
+          label: 'Pink',
+          hex: '#ec4899',
+          classes: 'bg-pink-500/15 text-pink-600 dark:text-pink-400 ring-pink-500/30'
+        },
+        {
+          id: 'cyan',
+          label: 'Cyan',
+          hex: '#06b6d4',
+          classes: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 ring-cyan-500/30'
+        },
+        {
+          id: 'lime',
+          label: 'Lime',
+          hex: '#84cc16',
+          classes: 'bg-lime-500/15 text-lime-600 dark:text-lime-400 ring-lime-500/30'
+        },
+        {
+          id: 'fuchsia',
+          label: 'Fuchsia',
+          hex: '#d946ef',
+          classes: 'bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-400 ring-fuchsia-500/30'
+        }
+      ];
+
+      // =========================================================================
+      // 2B. FONT FAMILIES FOR WIDGET TYPOGRAPHY
+      // =========================================================================
+      const FONT_FAMILIES = {
+        inter: "'Inter', system-ui, -apple-system, sans-serif",
+        jakarta: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+        grotesk: "'Space Grotesk', system-ui, -apple-system, sans-serif",
+        lora: "'Lora', Georgia, serif",
+        mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace"
+      };
+
+      // =========================================================================
+      // 3. DEFAULT ROUTINE TASKS & STATE PERSISTENCE
+      // =========================================================================
+      const STORAGE_KEY = 'cadence_routine_widget_v2';
+
+      function getTodayKey() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      }
+
+      function createDefaultTasks() {
+        return [
+          {
+            id: 'default-1',
+            title: 'Drink 500ml water & morning sunlight',
+            iconId: 'droplet',
+            colorId: 'sky',
+            period: 'morning',
+            duration: 10,
+            completed: false
+          },
+          {
+            id: 'default-2',
+            title: '15-minute mobility & stretch',
+            iconId: 'activity',
+            colorId: 'emerald',
+            period: 'morning',
+            duration: 15,
+            completed: false
+          },
+          {
+            id: 'default-3',
+            title: 'Deep focus work sprint',
+            iconId: 'target',
+            colorId: 'indigo',
+            period: 'afternoon',
+            duration: 45,
+            completed: false
+          },
+          {
+            id: 'default-4',
+            title: 'Short outdoor walk & reset',
+            iconId: 'footprints',
+            colorId: 'teal',
+            period: 'afternoon',
+            duration: 20,
+            completed: false
+          },
+          {
+            id: 'default-5',
+            title: 'Read 20 pages & log gratitude',
+            iconId: 'bookOpen',
+            colorId: 'amber',
+            period: 'evening',
+            duration: 25,
+            completed: false
+          },
+          {
+            id: 'default-6',
+            title: 'Screens off & wind down for sleep',
+            iconId: 'moon',
+            colorId: 'violet',
+            period: 'evening',
+            duration: 15,
+            completed: false
+          }
+        ];
+      }
+
+      function getDefaultState() {
+        return {
+          tasks: createDefaultTasks(),
+          activePeriod: 'all',
+          selectedIconId: 'droplet',
+          selectedColorId: 'indigo',
+          fontFamily: 'inter',
+          streak: 1,
+          lastActiveDate: getTodayKey(),
+          darkMode: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return getDefaultState();
+          const parsed = JSON.parse(raw);
+          const defaults = getDefaultState();
+          return {
+            ...defaults,
+            ...parsed,
+            tasks: Array.isArray(parsed.tasks) && parsed.tasks.length >= 0 ? parsed.tasks : defaults.tasks
+          };
+        } catch (err) {
+          console.error('Failed to load routine state:', err);
+          return getDefaultState();
+        }
+      }
+
+      function saveState(state) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.error('Failed to save routine state:', err);
+        }
+      }
+
+      let state = loadState();
+      if (!state.activeTab) state.activeTab = 'habits';
+      let modalCategory = 'All';
+      let modalSearch = '';
+      let toastTimeout = null;
+      let audioCtx = null;
+
+      function getAudioContext() {
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return null;
+          if (!audioCtx) {
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+          return audioCtx;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function playTone(ctx, freq, startOffset, duration, volume = 0.09, type = 'triangle') {
+        const now = ctx.currentTime + startOffset;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      function playCelebrationSound(allCompleted = false) {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+
+        if (allCompleted) {
+          // Bright celebratory ascending chord arpeggio
+          playTone(ctx, 523.25, 0.0, 0.18, 0.11, 'triangle'); // C5
+          playTone(ctx, 659.25, 0.08, 0.18, 0.11, 'triangle'); // E5
+          playTone(ctx, 783.99, 0.16, 0.22, 0.12, 'triangle'); // G5
+          playTone(ctx, 1046.5, 0.25, 0.42, 0.13, 'sine');     // C6
+        } else {
+          // Crisp pleasant chime for completing a single habit
+          playTone(ctx, 587.33, 0.0, 0.14, 0.09, 'triangle'); // D5
+          playTone(ctx, 880.0, 0.07, 0.24, 0.10, 'sine');     // A5
+        }
+      }
+
+      // =========================================================================
+      // 5. DOM REFERENCES & SVG HELPERS
+      // =========================================================================
+      const dom = {
+        html: document.documentElement,
+        dateSubtitle: document.getElementById('dateSubtitle'),
+        streakCount: document.getElementById('streakCount'),
+        fontFamilySelect: document.getElementById('fontFamilySelect'),
+        resetCompletedBtn: document.getElementById('resetCompletedBtn'),
+        restoreDefaultsBtn: document.getElementById('restoreDefaultsBtn'),
+        themeToggleBtn: document.getElementById('themeToggleBtn'),
+        sunIcon: document.getElementById('sunIcon'),
+        moonIcon: document.getElementById('moonIcon'),
+        mainTabBar: document.getElementById('mainTabBar'),
+        tabPanelHabits: document.getElementById('tabPanelHabits'),
+        tabPanelFocus: document.getElementById('tabPanelFocus'),
+        tabPanelAdd: document.getElementById('tabPanelAdd'),
+        tabPanelStats: document.getElementById('tabPanelStats'),
+        focusTaskList: document.getElementById('focusTaskList'),
+        focusEmptyState: document.getElementById('focusEmptyState'),
+        jumpToAddTabBtn: document.getElementById('jumpToAddTabBtn'),
+        cancelAddHabitBtn: document.getElementById('cancelAddHabitBtn'),
+        progressRing: document.getElementById('progressRing'),
+        progressPercent: document.getElementById('progressPercent'),
+        progressFraction: document.getElementById('progressFraction'),
+        progressMessage: document.getElementById('progressMessage'),
+        timeEstimateSummary: document.getElementById('timeEstimateSummary'),
+        visibleCountLabel: document.getElementById('visibleCountLabel'),
+        periodFilterGroup: document.getElementById('periodFilterGroup'),
+        taskForm: document.getElementById('taskForm'),
+        openIconPickerBtn: document.getElementById('openIconPickerBtn'),
+        selectedIconPreview: document.getElementById('selectedIconPreview'),
+        selectedIconNameLabel: document.getElementById('selectedIconNameLabel'),
+        taskTitleInput: document.getElementById('taskTitleInput'),
+        taskDurationInput: document.getElementById('taskDurationInput'),
+        taskPeriodInput: document.getElementById('taskPeriodInput'),
+        colorSwatchGroup: document.getElementById('colorSwatchGroup'),
+        taskList: document.getElementById('taskList'),
+        emptyState: document.getElementById('emptyState'),
+        statCompletionRate: document.getElementById('statCompletionRate'),
+        statCompletionSub: document.getElementById('statCompletionSub'),
+        statTotalMinutes: document.getElementById('statTotalMinutes'),
+        statCompletedMinutes: document.getElementById('statCompletedMinutes'),
+        statStreakValue: document.getElementById('statStreakValue'),
+        statTotalHabits: document.getElementById('statTotalHabits'),
+        statRemainingHabits: document.getElementById('statRemainingHabits'),
+        periodChartBars: document.getElementById('periodChartBars'),
+        categoryChartBars: document.getElementById('categoryChartBars'),
+        statusToast: document.getElementById('statusToast'),
+        iconPickerModal: document.getElementById('iconPickerModal'),
+        closeIconPickerBtn: document.getElementById('closeIconPickerBtn'),
+        iconSearchInput: document.getElementById('iconSearchInput'),
+        iconCategoryBar: document.getElementById('iconCategoryBar'),
+        iconGrid: document.getElementById('iconGrid'),
+        totalIconCount: document.getElementById('totalIconCount')
+      };
+
+      function getIconById(iconId) {
+        return ICON_LIBRARY.find((item) => item.id === iconId) || ICON_LIBRARY[0];
+      }
+
+      function getColorById(colorId) {
+        return BADGE_COLORS.find((item) => item.id === colorId) || BADGE_COLORS[0];
+      }
+
+      function createIconSvgElement(iconId, className = 'w-5 h-5') {
+        const icon = getIconById(iconId);
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('class', className);
+        svg.innerHTML = icon.svg;
+        return svg;
+      }
+
+      function showToast(message) {
+        if (!dom.statusToast) return;
+        dom.statusToast.textContent = message;
+        dom.statusToast.classList.remove('opacity-0');
+        dom.statusToast.classList.add('opacity-100');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          dom.statusToast.classList.remove('opacity-100');
+          dom.statusToast.classList.add('opacity-0');
+        }, 2200);
+      }
+
+      // =========================================================================
+      // 6. RENDERING FUNCTIONS
+      // =========================================================================
+      function renderTheme() {
+        if (state.darkMode) {
+          dom.html.classList.add('dark');
+          dom.sunIcon.classList.remove('hidden');
+          dom.moonIcon.classList.add('hidden');
+        } else {
+          dom.html.classList.remove('dark');
+          dom.sunIcon.classList.add('hidden');
+          dom.moonIcon.classList.remove('hidden');
+        }
+        const activeFont = FONT_FAMILIES[state.fontFamily] || FONT_FAMILIES.inter;
+        document.body.style.setProperty('--routine-font', activeFont);
+        if (dom.fontFamilySelect) {
+          dom.fontFamilySelect.value = state.fontFamily in FONT_FAMILIES ? state.fontFamily : 'inter';
+        }
+      }
+
+      function renderHeaderMeta() {
+        const now = new Date();
+        if (dom.dateSubtitle) {
+          dom.dateSubtitle.textContent = now.toLocaleDateString(undefined, {
+            weekday: 'long',
+            month: 'short',
+            day: 'numeric'
+          });
+        }
+        if (dom.streakCount) {
+          const streakVal = Math.max(1, Number(state.streak) || 1);
+          dom.streakCount.textContent = `${streakVal}d streak`;
+        }
+      }
+
+      function renderProgress() {
+        const total = state.tasks.length;
+        const completed = state.tasks.filter((t) => t.completed).length;
+        const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+        const circumference = 2 * Math.PI * 27; // r = 27 -> ~169.65
+        if (dom.progressRing) {
+          const offset = circumference - (percent / 100) * circumference;
+          dom.progressRing.style.strokeDashoffset = String(offset);
+        }
+
+        if (dom.progressPercent) dom.progressPercent.textContent = `${percent}%`;
+        if (dom.progressFraction) dom.progressFraction.textContent = `${completed} / ${total}`;
+
+        if (dom.progressMessage) {
+          if (total === 0) {
+            dom.progressMessage.textContent = 'Add tasks to start';
+          } else if (percent === 100) {
+            dom.progressMessage.textContent = 'All routine tasks complete!';
+          } else if (percent >= 50) {
+            dom.progressMessage.textContent = 'Great pace — keep going';
+          } else {
+            dom.progressMessage.textContent = 'Ready to build momentum';
+          }
+        }
+
+        const remainingMinutes = state.tasks
+          .filter((t) => !t.completed)
+          .reduce((sum, t) => sum + (Number(t.duration) || 0), 0);
+        if (dom.timeEstimateSummary) {
+          dom.timeEstimateSummary.textContent = `${remainingMinutes} min remaining`;
+        }
+        renderStatsAndCharts();
+      }
+
+      function renderMainTabs() {
+        const activeTab = state.activeTab || 'habits';
+        const buttons = dom.mainTabBar.querySelectorAll('.main-tab-btn');
+        buttons.forEach((btn) => {
+          const isSelected = btn.dataset.mainTab === activeTab;
+          btn.setAttribute('aria-selected', String(isSelected));
+          btn.className = isSelected
+            ? 'main-tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer bg-indigo-600 text-white shadow-sm'
+            : 'main-tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800';
+        });
+
+        dom.tabPanelHabits.classList.toggle('hidden', activeTab !== 'habits');
+        dom.tabPanelFocus.classList.toggle('hidden', activeTab !== 'focus');
+        dom.tabPanelAdd.classList.toggle('hidden', activeTab !== 'add');
+        dom.tabPanelStats.classList.toggle('hidden', activeTab !== 'stats');
+
+        if (activeTab === 'focus') {
+          renderFocusTaskList();
+        } else if (activeTab === 'stats') {
+          renderStatsAndCharts();
+        }
+      }
+
+      function setActiveTab(tabName) {
+        if (!['habits', 'focus', 'add', 'stats'].includes(tabName)) return;
+        state.activeTab = tabName;
+        saveState(state);
+        renderMainTabs();
+        if (tabName === 'add' && dom.taskTitleInput) {
+          setTimeout(() => dom.taskTitleInput.focus(), 40);
+        }
+      }
+
+      function renderStatsAndCharts() {
+        if (!dom.statCompletionRate) return;
+        const total = state.tasks.length;
+        const completedTasks = state.tasks.filter((t) => t.completed);
+        const completedCount = completedTasks.length;
+        const rate = total > 0 ? Math.round((completedCount / total) * 100) : 0;
+
+        const totalMins = state.tasks.reduce((acc, t) => acc + (Number(t.duration) || 0), 0);
+        const doneMins = completedTasks.reduce((acc, t) => acc + (Number(t.duration) || 0), 0);
+
+        dom.statCompletionRate.textContent = `${rate}%`;
+        dom.statCompletionSub.textContent = `${completedCount} of ${total} habits done`;
+        dom.statTotalMinutes.textContent = `${totalMins}m`;
+        dom.statCompletedMinutes.textContent = `${doneMins}m completed today`;
+        dom.statStreakValue.textContent = `${Math.max(1, Number(state.streak) || 1)}d`;
+        dom.statTotalHabits.textContent = String(total);
+        dom.statRemainingHabits.textContent = `${Math.max(0, total - completedCount)} remaining today`;
+
+        // Time-of-day bars
+        const periods = [
+          { key: 'morning', label: 'Morning', barClass: 'bg-amber-500' },
+          { key: 'afternoon', label: 'Afternoon', barClass: 'bg-sky-500' },
+          { key: 'evening', label: 'Evening', barClass: 'bg-violet-500' }
+        ];
+        dom.periodChartBars.innerHTML = '';
+        periods.forEach((p) => {
+          const items = state.tasks.filter((t) => t.period === p.key);
+          const done = items.filter((t) => t.completed).length;
+          const pct = items.length > 0 ? Math.round((done / items.length) * 100) : 0;
+
+          const row = document.createElement('div');
+          row.className = 'space-y-1.5';
+          row.innerHTML = `
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-700 dark:text-slate-200">${p.label}</span>
+              <span class="text-slate-500 dark:text-slate-400">${done}/${items.length} (${pct}%)</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div class="h-full ${p.barClass} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+            </div>
+          `;
+          dom.periodChartBars.appendChild(row);
+        });
+
+        // Category breakdown bars
+        const categories = [
+          { key: 'Wellness', barClass: 'bg-emerald-500' },
+          { key: 'Mind', barClass: 'bg-indigo-500' },
+          { key: 'Productivity', barClass: 'bg-rose-500' },
+          { key: 'Lifestyle', barClass: 'bg-teal-500' }
+        ];
+        dom.categoryChartBars.innerHTML = '';
+        categories.forEach((cat) => {
+          const items = state.tasks.filter((t) => getIconById(t.iconId).category === cat.key);
+          const share = total > 0 ? Math.round((items.length / total) * 100) : 0;
+
+          const row = document.createElement('div');
+          row.className = 'space-y-1.5';
+          row.innerHTML = `
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-700 dark:text-slate-200">${cat.key}</span>
+              <span class="text-slate-500 dark:text-slate-400">${items.length} habit${items.length === 1 ? '' : 's'} (${share}%)</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div class="h-full ${cat.barClass} rounded-full transition-all duration-500" style="width: ${share}%"></div>
+            </div>
+          `;
+          dom.categoryChartBars.appendChild(row);
+        });
+      }
+
+      function renderPeriodTabs() {
+        const tabs = dom.periodFilterGroup.querySelectorAll('.period-tab');
+        tabs.forEach((tab) => {
+          const isActive = tab.dataset.period === state.activePeriod;
+          tab.className = isActive
+            ? 'period-tab py-2 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+            : 'period-tab py-2 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+        });
+      }
+
+      function renderComposerSelection() {
+        const icon = getIconById(state.selectedIconId);
+        const color = getColorById(state.selectedColorId);
+
+        dom.selectedIconPreview.className = `w-8 h-8 rounded-lg flex items-center justify-center ring-1 ${color.classes}`;
+        dom.selectedIconPreview.innerHTML = '';
+        dom.selectedIconPreview.appendChild(createIconSvgElement(icon.id, 'w-4 h-4'));
+        dom.selectedIconNameLabel.textContent = `Icon: ${icon.name} (${icon.category})`;
+
+        // Render color swatches
+        dom.colorSwatchGroup.innerHTML = '';
+        BADGE_COLORS.forEach((swatch) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.title = swatch.label;
+          btn.setAttribute('aria-label', `${swatch.label} badge color`);
+          const isSelected = swatch.id === state.selectedColorId;
+          btn.className = `w-4 h-4 rounded-full transition-transform cursor-pointer ${
+            isSelected ? 'scale-115 ring-2 ring-offset-1 ring-slate-900 dark:ring-white dark:ring-offset-slate-900' : 'opacity-75 hover:opacity-100 hover:scale-105'
+          }`;
+          btn.style.backgroundColor = swatch.hex;
+          btn.addEventListener('click', () => {
+            state.selectedColorId = swatch.id;
+            saveState(state);
+            renderComposerSelection();
+          });
+          dom.colorSwatchGroup.appendChild(btn);
+        });
+      }
+
+      function renderTaskList() {
+        const filtered = state.tasks.filter((task) => {
+          if (state.activePeriod === 'all') return true;
+          return task.period === state.activePeriod;
+        });
+
+        // Sort incomplete first while preserving user order within groups
+        const ordered = [
+          ...filtered.filter((t) => !t.completed),
+          ...filtered.filter((t) => t.completed)
+        ];
+
+        const periodLabel =
+          state.activePeriod === 'all'
+            ? 'Showing all tasks'
+            : `Showing ${state.activePeriod} (${ordered.length})`;
+        dom.visibleCountLabel.textContent = periodLabel;
+
+        dom.taskList.innerHTML = '';
+
+        if (ordered.length === 0) {
+          dom.emptyState.classList.remove('hidden');
+          return;
+        }
+
+        dom.emptyState.classList.add('hidden');
+
+        ordered.forEach((task) => {
+          const icon = getIconById(task.iconId);
+          const color = getColorById(task.colorId);
+
+          const card = document.createElement('div');
+          card.className = `animate-task-in group flex items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl border transition-all ${
+            task.completed
+              ? 'bg-slate-50/80 dark:bg-slate-900/50 border-slate-200/60 dark:border-slate-800/70'
+              : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700/70 shadow-xs'
+          }`;
+
+          // Left side: Stylish Icon Badge + Title & Metadata
+          const leftGroup = document.createElement('div');
+          leftGroup.className = 'flex items-center gap-3.5 min-w-0 flex-1';
+
+          const iconBadge = document.createElement('div');
+          iconBadge.className = `w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ring-1 transition-opacity ${
+            color.classes
+          } ${task.completed ? 'opacity-50' : 'opacity-100'}`;
+          iconBadge.title = icon.name;
+          iconBadge.appendChild(createIconSvgElement(icon.id, 'w-5 h-5'));
+
+          const textContainer = document.createElement('div');
+          textContainer.className = 'min-w-0 flex-1';
+
+          const titleEl = document.createElement('p');
+          titleEl.className = `text-sm sm:text-[15px] font-medium leading-snug break-words transition-colors ${
+            task.completed
+              ? 'line-through text-slate-400 dark:text-slate-500'
+              : 'text-slate-800 dark:text-slate-100'
+          }`;
+          titleEl.textContent = task.title;
+
+          const metaRow = document.createElement('div');
+          metaRow.className = 'flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-400 dark:text-slate-500';
+
+          const periodBadge = document.createElement('span');
+          periodBadge.className = 'capitalize px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium';
+          periodBadge.textContent = task.period;
+
+          const durationSpan = document.createElement('span');
+          durationSpan.textContent = `${task.duration || 5} min`;
+
+          const iconTag = document.createElement('span');
+          iconTag.className = 'hidden sm:inline text-slate-400 dark:text-slate-500';
+          iconTag.textContent = `• ${icon.name}`;
+
+          metaRow.appendChild(periodBadge);
+          metaRow.appendChild(durationSpan);
+          metaRow.appendChild(iconTag);
+
+          textContainer.appendChild(titleEl);
+          textContainer.appendChild(metaRow);
+
+          leftGroup.appendChild(iconBadge);
+          leftGroup.appendChild(textContainer);
+
+          // Right side: Delete Button + Completion Checkbox Button
+          const rightGroup = document.createElement('div');
+          rightGroup.className = 'flex items-center gap-2 shrink-0';
+
+          const deleteBtn = document.createElement('button');
+          deleteBtn.type = 'button';
+          deleteBtn.title = 'Remove task';
+          deleteBtn.setAttribute('aria-label', `Remove ${task.title}`);
+          deleteBtn.className =
+            'p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 opacity-70 sm:opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all cursor-pointer';
+          deleteBtn.innerHTML =
+            '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>';
+          deleteBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteTask(task.id);
+          });
+
+          const checkBtn = document.createElement('button');
+          checkBtn.type = 'button';
+          checkBtn.setAttribute('aria-pressed', String(task.completed));
+          checkBtn.setAttribute('aria-label', task.completed ? `Mark ${task.title} incomplete` : `Complete ${task.title}`);
+          checkBtn.className = `w-10 h-10 rounded-xl flex items-center justify-center border transition-all cursor-pointer ${
+            task.completed
+              ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs animate-check'
+              : 'bg-slate-50 dark:bg-slate-800/70 border-slate-300 dark:border-slate-700 text-transparent hover:border-indigo-500 dark:hover:border-indigo-400'
+          }`;
+          checkBtn.innerHTML =
+            '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+          checkBtn.addEventListener('click', () => toggleTask(task.id));
+
+          rightGroup.appendChild(deleteBtn);
+          rightGroup.appendChild(checkBtn);
+
+          card.appendChild(leftGroup);
+          card.appendChild(rightGroup);
+          dom.taskList.appendChild(card);
+        });
+
+        if (state.activeTab === 'focus') {
+          renderFocusTaskList();
+        }
+      }
+
+      function renderFocusTaskList() {
+        if (!dom.focusTaskList || !dom.focusEmptyState) return;
+
+        const ordered = [
+          ...state.tasks.filter((t) => !t.completed),
+          ...state.tasks.filter((t) => t.completed)
+        ];
+
+        dom.focusTaskList.innerHTML = '';
+
+        if (ordered.length === 0) {
+          dom.focusEmptyState.classList.remove('hidden');
+          return;
+        }
+
+        dom.focusEmptyState.classList.add('hidden');
+
+        ordered.forEach((task) => {
+          const icon = getIconById(task.iconId);
+          const color = getColorById(task.colorId);
+
+          const card = document.createElement('div');
+          card.className = `animate-task-in flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all ${
+            task.completed
+              ? 'bg-slate-50/80 dark:bg-slate-900/50 border-slate-200/60 dark:border-slate-800/70'
+              : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700/70'
+          }`;
+
+          const leftGroup = document.createElement('div');
+          leftGroup.className = 'flex items-center gap-3 min-w-0 flex-1';
+
+          const iconBadge = document.createElement('div');
+          iconBadge.className = `w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ring-1 transition-opacity ${
+            color.classes
+          } ${task.completed ? 'opacity-50' : 'opacity-100'}`;
+          iconBadge.title = icon.name;
+          iconBadge.appendChild(createIconSvgElement(icon.id, 'w-5 h-5'));
+
+          const titleEl = document.createElement('p');
+          titleEl.className = `text-sm sm:text-[15px] font-medium leading-snug break-words transition-colors ${
+            task.completed
+              ? 'line-through text-slate-400 dark:text-slate-500'
+              : 'text-slate-800 dark:text-slate-100'
+          }`;
+          titleEl.textContent = task.title;
+
+          leftGroup.appendChild(iconBadge);
+          leftGroup.appendChild(titleEl);
+
+          const checkBtn = document.createElement('button');
+          checkBtn.type = 'button';
+          checkBtn.setAttribute('aria-pressed', String(task.completed));
+          checkBtn.setAttribute('aria-label', task.completed ? `Mark ${task.title} incomplete` : `Complete ${task.title}`);
+          checkBtn.className = `w-10 h-10 rounded-xl flex items-center justify-center border shrink-0 transition-all cursor-pointer ${
+            task.completed
+              ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs animate-check'
+              : 'bg-slate-50 dark:bg-slate-800/70 border-slate-300 dark:border-slate-700 text-transparent hover:border-indigo-500 dark:hover:border-indigo-400'
+          }`;
+          checkBtn.innerHTML =
+            '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+          checkBtn.addEventListener('click', () => toggleTask(task.id));
+
+          card.appendChild(leftGroup);
+          card.appendChild(checkBtn);
+          dom.focusTaskList.appendChild(card);
+        });
+      }
+
+      function openIconModal() {
+        modalSearch = '';
+        dom.iconSearchInput.value = '';
+        dom.iconPickerModal.classList.remove('hidden');
+        dom.iconPickerModal.classList.add('flex');
+        renderIconModal();
+        setTimeout(() => dom.iconSearchInput.focus(), 50);
+      }
+
+      function closeIconModal() {
+        dom.iconPickerModal.classList.add('hidden');
+        dom.iconPickerModal.classList.remove('flex');
+      }
+
+      // =========================================================================
+      // 8. MUTATIONS & EVENT HANDLERS
+      // =========================================================================
+      function toggleTask(taskId) {
+        const target = state.tasks.find((t) => t.id === taskId);
+        if (!target) return;
+        target.completed = !target.completed;
+        state.lastActiveDate = getTodayKey();
+        saveState(state);
+        renderProgress();
+        renderTaskList();
+        if (target.completed) {
+          const allDone = state.tasks.length > 0 && state.tasks.every((t) => t.completed);
+          playCelebrationSound(allDone);
+        }
+        showToast(target.completed ? 'Task completed' : 'Marked incomplete');
+      }
+
+      function deleteTask(taskId) {
+        state.tasks = state.tasks.filter((t) => t.id !== taskId);
+        saveState(state);
+        renderProgress();
+        renderTaskList();
+        showToast('Task removed');
+      }
+
+      function addTask(title, duration, period) {
+        const cleanTitle = title.trim();
+        if (!cleanTitle) return;
+
+        const newTask = {
+          id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          title: cleanTitle,
+          iconId: state.selectedIconId,
+          colorId: state.selectedColorId,
+          period: period || 'morning',
+          duration: Math.max(1, Math.min(360, Number(duration) || 10)),
+          completed: false
+        };
+
+        state.tasks.unshift(newTask);
+        saveState(state);
+        renderProgress();
+        renderTaskList();
+        showToast('Routine task added');
+      }
+
+      function bindEvents() {
+        // Main 3-tab navigation
+        dom.mainTabBar.addEventListener('click', (e) => {
+          const btn = e.target.closest('.main-tab-btn');
+          if (!btn) return;
+          setActiveTab(btn.dataset.mainTab);
+        });
+
+        if (dom.cancelAddHabitBtn) {
+          dom.cancelAddHabitBtn.addEventListener('click', () => setActiveTab('habits'));
+        }
+
+        // Font family selector
+        if (dom.fontFamilySelect) {
+          dom.fontFamilySelect.addEventListener('change', (e) => {
+            state.fontFamily = e.target.value;
+            saveState(state);
+            renderTheme();
+            showToast('Font updated');
+          });
+        }
+
+        // Theme toggle
+        dom.themeToggleBtn.addEventListener('click', () => {
+          state.darkMode = !state.darkMode;
+          saveState(state);
+          renderTheme();
+        });
+
+        // Reset completed tasks for current day
+        dom.resetCompletedBtn.addEventListener('click', () => {
+          state.tasks = state.tasks.map((t) => ({ ...t, completed: false }));
+          saveState(state);
+          renderProgress();
+          renderTaskList();
+          showToast('All tasks reset for a fresh run');
+        });
+
+        // Restore default routine tasks
+        dom.restoreDefaultsBtn.addEventListener('click', () => {
+          state.tasks = createDefaultTasks();
+          state.activePeriod = 'all';
+          saveState(state);
+          renderPeriodTabs();
+          renderProgress();
+          renderTaskList();
+          showToast('Default routine restored');
+        });
+
+        // Period filters
+        dom.periodFilterGroup.addEventListener('click', (e) => {
+          const btn = e.target.closest('.period-tab');
+          if (!btn) return;
+          state.activePeriod = btn.dataset.period;
+          saveState(state);
+          renderPeriodTabs();
+          renderTaskList();
+        });
+
+        // New task form submission
+        dom.taskForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          addTask(
+            dom.taskTitleInput.value,
+            dom.taskDurationInput.value,
+            dom.taskPeriodInput.value
+          );
+          dom.taskTitleInput.value = '';
+          setActiveTab('habits');
+        });
+
+        // Icon picker modal triggers
+        dom.openIconPickerBtn.addEventListener('click', openIconModal);
+        dom.closeIconPickerBtn.addEventListener('click', closeIconModal);
+        dom.iconPickerModal.addEventListener('click', (e) => {
+          if (e.target === dom.iconPickerModal) closeIconModal();
+        });
+
+        dom.iconSearchInput.addEventListener('input', (e) => {
+          modalSearch = e.target.value;
+          renderIconModal();
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && !dom.iconPickerModal.classList.contains('hidden')) {
+            closeIconModal();
+          }
+        });
+      }
+
+      // =========================================================================
+      // 9. INITIALIZATION
+      // =========================================================================
+      function init() {
+        renderTheme();
+        renderHeaderMeta();
+        renderMainTabs();
+        renderProgress();
+        renderPeriodTabs();
+        renderComposerSelection();
+        renderTaskList();
+        bindEvents();
+        saveState(state);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
